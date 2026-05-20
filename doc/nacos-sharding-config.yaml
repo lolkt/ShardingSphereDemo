@@ -1,0 +1,70 @@
+dataSources:
+  ds_master:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.1.116:3307/cornerstone_evidence?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: appuser
+    password: dmyz@2025#
+    minimumIdle: 5
+    maximumPoolSize: 20
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    connectionTimeout: 30000
+  ds_slave:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.1.116:3308/cornerstone_evidence?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: appuser
+    password: dmyz@2025#
+    minimumIdle: 5
+    maximumPoolSize: 20
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    connectionTimeout: 30000
+
+rules:
+  - !READWRITE_SPLITTING
+    dataSourceGroups:
+      readwrite_ds:
+        writeDataSourceName: ds_master
+        readDataSourceNames:
+          - ds_slave
+        loadBalancerName: random
+    loadBalancers:
+      random:
+        type: RANDOM
+  - !SHARDING
+    tables:
+      t_order:
+        actualDataNodes: readwrite_ds.t_order_$->{0..15}
+        tableStrategy:
+          standard:
+            shardingColumn: order_id
+            shardingAlgorithmName: t_order_hash_mod
+        keyGenerateStrategy:
+          column: order_id
+          keyGeneratorName: snowflake
+      t_order_item:
+        actualDataNodes: readwrite_ds.t_order_item_$->{0..15}
+        tableStrategy:
+          standard:
+            shardingColumn: order_id
+            shardingAlgorithmName: t_order_hash_mod
+        keyGenerateStrategy:
+          column: order_id
+          keyGeneratorName: snowflake
+    shardingAlgorithms:
+      t_order_hash_mod:
+        type: CLASS_BASED
+        props:
+          strategy: standard
+          algorithmClassName: com.example.demo.algorithm.HashModShardingAlgorithm
+    keyGenerators:
+      snowflake:
+        type: SNOWFLAKE
+        props:
+          worker-id: 1
+
+props:
+  sql-show: true
+  sql-simple: false
